@@ -1,4 +1,5 @@
 const Patient = require("../models/Patient");
+const CareEntry = require("../models/CareEntry");
 const User = require("../models/User");
 
 const { readJSON, writeJSON } = require("../services/fileStore");
@@ -11,28 +12,30 @@ exports.getPatients = async (req, res, next) => {
   try {
     const age = parseInt(req.query.age);
 
-    const patients = await readJSON(PATIENTS_FILE, []);
-    let filteredPatients = patients;
+    const query = {};
+    const loggedByValues = [];
 
     if (req.user && req.user.role === "caretaker") {
-      filteredPatients = patients.filter(
-        (p) => p.loggedBy === req.user.username
-      );
+      if (req.user._id) loggedByValues.push(req.user._id);
+      if (req.user.username) loggedByValues.push(req.user.username);
+      if (loggedByValues.length) {
+        query.loggedBy = { $in: loggedByValues };
+      }
     }
 
-    if (req.user && req.user.role === "family") {
-      filteredPatients = patients;
-    }
+    let careEntries = await CareEntry.find(query).lean();
 
     if (!isNaN(age)) {
-      filteredPatients = filteredPatients.filter(
-        (p) => Number(p.age) === age
+      const patients = await Patient.find({ age }).select("_id").lean();
+      const patientIds = new Set(patients.map((p) => p._id.toString()));
+      careEntries = careEntries.filter((entry) =>
+        entry.patient && patientIds.has(entry.patient.toString())
       );
     }
 
     res.status(200).json({
       success: true,
-      data: filteredPatients,
+      data: careEntries,
     });
   } catch (err) {
     next(err);

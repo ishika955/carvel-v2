@@ -1,11 +1,11 @@
 const User = require("../models/User");
+const CareEntry = require("../models/CareEntry");
 
 const { readJSON, writeJSON } = require("../services/fileStore");
 const { sendAlert } = require("../services/emailService");
 const { generateHealthReportPDF } = require("../services/pdfService");
 
 const ALERTS_FILE = "data/alerts.json";
-const PATIENTS_FILE = "data/patients.json";
 
 // GET ALL ALERTS
 exports.getAlerts = async (req, res, next) => {
@@ -107,7 +107,9 @@ exports.createAlert = async (req, res, next) => {
 
         const today = new Date().toDateString();
 
-        const allData = await readJSON(PATIENTS_FILE, []);
+        const allData = await CareEntry.find({
+          type: { $in: ["vitals", "medication"] }
+        }).lean();
 
         const todayVitals = allData.filter(
           (e) =>
@@ -186,7 +188,9 @@ exports.createAlert = async (req, res, next) => {
 // AUTO ALERTS
 exports.runAutoAlerts = async (req, res, next) => {
   try {
-    const patients = await readJSON(PATIENTS_FILE, []);
+    const patients = await CareEntry.find({
+      type: "medication"
+    }).lean();
     const alerts = await readJSON(ALERTS_FILE, []);
 
     const now = Date.now();

@@ -58,5 +58,17 @@
     "level": "critical",
     "read": false,
     "createdAt": "2026-07-02T10:59:13.769Z"
+  },
+  {
+    "id": 6,
+    "patientId": null,
+    "patientName": "Ben10",
+    "type": "emergency",
+    "title": "High Fever",
+    "message": "Ben10 has high fever (104°F)",
+    "description": "Ben10 has high fever (104°F)",
+    "level": "critical",
+    "read": false,
+    "createdAt": "2026-07-02T11:11:36.344Z"
   }
 ]

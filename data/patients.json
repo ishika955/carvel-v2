@@ -56,5 +56,72 @@
     "oxygen": "89",
     "notes": "High fever",
     "loggedBy": "Ishika_Bedi"
+  },
+  {
+    "id": 6,
+    "type": "vitals",
+    "patientName": "x",
+    "date": "2026-07-02T15:32",
+    "temperature": "99.6",
+    "pulse": "76",
+    "bloodPressure": "120/99",
+    "oxygen": "98",
+    "notes": "no",
+    "loggedBy": "Ishika"
+  },
+  {
+    "id": 7,
+    "type": "medication",
+    "patientName": "ish",
+    "medication": "jgj",
+    "dosage": "bhj",
+    "time": "",
+    "status": "given",
+    "notes": "bju",
+    "loggedBy": "Ishika"
+  },
+  {
+    "id": 8,
+    "type": "appointment",
+    "patientName": "hgyu",
+    "doctor": "nhu",
+    "date": "2026-07-20",
+    "time": "",
+    "reason": "vgutf",
+    "bookedBy": "Ishika",
+    "loggedBy": "Ishika"
+  },
+  {
+    "id": 9,
+    "type": "appointment",
+    "patientName": "dds",
+    "doctor": "ddsx",
+    "date": "2026-07-20",
+    "time": "19:38",
+    "reason": "dds",
+    "bookedBy": "Ishika",
+    "loggedBy": "Ishika"
+  },
+  {
+    "id": 10,
+    "type": "appointment",
+    "patientName": "ish",
+    "doctor": "hdhx",
+    "date": "2026-07-21",
+    "time": "16:44",
+    "reason": "dcdsxs",
+    "bookedBy": "ishika",
+    "loggedBy": "ishika"
+  },
+  {
+    "id": 11,
+    "type": "appointment",
+    "patientName": "kjhih",
+    "doctor": "ddc",
+    "date": "2026-07-14",
+    "time": "19:45",
+    "reason": "cdc",
+    "bookedBy": "ishika",
+    "loggedBy": "ishika"
   }
 ]

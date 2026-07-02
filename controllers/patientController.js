@@ -1,11 +1,65 @@
 const Patient = require("../models/Patient");
 const CareEntry = require("../models/CareEntry");
 const User = require("../models/User");
+const mongoose = require("mongoose");
 
-const { readJSON, writeJSON } = require("../services/fileStore");
 const { sendAlert } = require("../services/emailService");
 
-const PATIENTS_FILE = "data/patients.json";
+function serializeCareEntry(entry) {
+  if (!entry) return entry;
+  const obj = entry.toObject ? entry.toObject() : entry;
+  return {
+    ...obj,
+    id: obj.id || obj._id?.toString(),
+  };
+}
+
+function careEntryFields(body) {
+  const fields = [
+    "patient",
+    "patientName",
+    "type",
+    "date",
+    "time",
+    "temperature",
+    "pulse",
+    "bloodPressure",
+    "oxygen",
+    "medication",
+    "dosage",
+    "status",
+    "doctor",
+    "reason",
+    "frequency",
+    "prescribedBy",
+    "bookedBy",
+    "notes",
+  ];
+
+  return fields.reduce((entry, field) => {
+    if (body[field] !== undefined) entry[field] = body[field];
+    return entry;
+  }, {});
+}
+
+async function findOrCreatePatient(patientName, req) {
+  const update = {
+    $setOnInsert: {
+      name: patientName,
+      loggedBy: req.user.username,
+    },
+  };
+
+  if (req.body.age !== undefined) {
+    update.$set = { age: req.body.age };
+  }
+
+  return Patient.findOneAndUpdate(
+    { name: patientName },
+    update,
+    { new: true, upsert: true, setDefaultsOnInsert: true }
+  );
+}
 
 // GET ALL PATIENTS
 exports.getPatients = async (req, res, next) => {
@@ -13,14 +67,9 @@ exports.getPatients = async (req, res, next) => {
     const age = parseInt(req.query.age);
 
     const query = {};
-    const loggedByValues = [];
 
     if (req.user && req.user.role === "caretaker") {
-      if (req.user._id) loggedByValues.push(req.user._id);
-      if (req.user.username) loggedByValues.push(req.user.username);
-      if (loggedByValues.length) {
-        query.loggedBy = { $in: loggedByValues };
-      }
+      query.loggedBy = req.user.userId;
     }
 
     let careEntries = await CareEntry.find(query).lean();
@@ -35,7 +84,7 @@ exports.getPatients = async (req, res, next) => {
 
     res.status(200).json({
       success: true,
-      data: careEntries,
+      data: careEntries.map(serializeCareEntry),
     });
   } catch (err) {
     next(err);
@@ -107,21 +156,28 @@ exports.updateTimetable = async (req, res, next) => {
 // CREATE PATIENT
 exports.createPatient = async (req, res, next) => {
   try {
-    const patients = await readJSON(PATIENTS_FILE, []);
+    const patientName = (req.body.patientName || req.body.name || "").trim();
 
-    const newEntry = {
-      id: patients.length + 1,
-      ...req.body,
-      loggedBy: req.user.username,
-    };
+    if (!patientName) {
+      return res.status(400).json({
+        success: false,
+        message: "Patient name is required",
+      });
+    }
 
-    patients.push(newEntry);
+    const patient = await findOrCreatePatient(patientName, req);
 
-    await writeJSON(PATIENTS_FILE, patients);
+    const newEntry = await CareEntry.create({
+      ...careEntryFields(req.body),
+      patient: patient._id,
+      patientName,
+      loggedBy: req.user.userId,
+      date: req.body.date || new Date(),
+    });
 
     res.json({
       success: true,
-      data: newEntry,
+      data: serializeCareEntry(newEntry),
     });
   } catch (err) {
     console.error("POST ERROR:", err);
@@ -136,31 +192,40 @@ exports.createPatient = async (req, res, next) => {
 // UPDATE PATIENT
 exports.updatePatient = async (req, res, next) => {
   try {
-    const id = parseInt(req.params.id);
+    const id = req.params.id;
 
-    const patients = await readJSON(PATIENTS_FILE, []);
-
-    const index = patients.findIndex(
-      (p) => Number(p.id) === id
-    );
-
-    if (index === -1) {
+    if (!mongoose.Types.ObjectId.isValid(id)) {
       return res.status(404).json({
         success: false,
         message: "Patient not found",
       });
     }
 
-    patients[index] = {
-      ...patients[index],
-      ...req.body,
-    };
+    const existingEntry = await CareEntry.findById(id);
 
-    await writeJSON(PATIENTS_FILE, patients);
+    if (!existingEntry) {
+      return res.status(404).json({
+        success: false,
+        message: "Patient not found",
+      });
+    }
+
+    const patientName = (req.body.patientName || req.body.name || existingEntry.patientName).trim();
+    const patient = await findOrCreatePatient(patientName, req);
+
+    const updatedEntry = await CareEntry.findByIdAndUpdate(
+      id,
+      {
+        ...careEntryFields(req.body),
+        patient: patient._id,
+        patientName,
+      },
+      { new: true, runValidators: true }
+    );
 
     res.status(200).json({
       success: true,
-      data: patients[index],
+      data: serializeCareEntry(updatedEntry),
     });
   } catch (err) {
     next(err);
@@ -170,24 +235,23 @@ exports.updatePatient = async (req, res, next) => {
 // DELETE PATIENT
 exports.deletePatient = async (req, res, next) => {
   try {
-    const id = parseInt(req.params.id);
+    const id = req.params.id;
 
-    const patients = await readJSON(PATIENTS_FILE, []);
-
-    const index = patients.findIndex(
-      (p) => Number(p.id) === id
-    );
-
-    if (index === -1) {
+    if (!mongoose.Types.ObjectId.isValid(id)) {
       return res.status(404).json({
         success: false,
         message: "Patient not found",
       });
     }
 
-    patients.splice(index, 1);
+    const deletedEntry = await CareEntry.findByIdAndDelete(id);
 
-    await writeJSON(PATIENTS_FILE, patients);
+    if (!deletedEntry) {
+      return res.status(404).json({
+        success: false,
+        message: "Patient not found",
+      });
+    }
 
     res.status(200).json({
       success: true,

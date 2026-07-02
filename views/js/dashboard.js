@@ -854,7 +854,7 @@ function openCalModal(dateStr) {
           ${a.reason ? ' · ' + a.reason : ''}
         </div>
       </div>
-      <button class="appt-del-btn" onclick="deleteCalAppt(${a.id})">🗑 Delete</button>
+      <button class="appt-del-btn" onclick="deleteCalAppt('${a.id}')">🗑 Delete</button>
     </div>`).join('');
 
   document.getElementById('calModalAppts').innerHTML = existingLabel + cards;

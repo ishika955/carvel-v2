@@ -46,5 +46,17 @@
     "level": "critical",
     "read": false,
     "createdAt": "2026-05-20T09:28:19.196Z"
+  },
+  {
+    "id": 5,
+    "patientId": null,
+    "patientName": "Ishika",
+    "type": "emergency",
+    "title": "Low Oxygen Level",
+    "message": "Ishika oxygen dropped to 54%",
+    "description": "Ishika oxygen dropped to 54%",
+    "level": "critical",
+    "read": false,
+    "createdAt": "2026-07-02T10:59:13.769Z"
   }
 ]

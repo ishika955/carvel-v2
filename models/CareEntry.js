@@ -13,7 +13,7 @@ const careEntrySchema = new mongoose.Schema({
   },
   type: {
     type: String,
-    enum: ["vitals", "medication", "appointment"],
+    enum: ["vitals", "medication", "appointment", "prescription"],
     required: true
   },
   loggedBy: {
@@ -48,13 +48,22 @@ const careEntrySchema = new mongoose.Schema({
   },
   status: {
     type: String,
-    enum: ["pending", "given", "missed", "cancelled"],
+    enum: ["pending", "given", "missed", "refused", "cancelled"],
     default: "pending"
   },
   doctor: {
     type: String
   },
   reason: {
+    type: String
+  },
+  frequency: {
+    type: String
+  },
+  prescribedBy: {
+    type: String
+  },
+  bookedBy: {
     type: String
   },
   notes: {

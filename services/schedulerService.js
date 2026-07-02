@@ -1,15 +1,17 @@
 const cron = require("node-cron");
-const { readJSON } = require("./fileStore");
 const { sendAlert } = require("./emailService");
 const { generateHealthReportPDF } = require("./pdfService");
 const User = require("../models/User");
+const CareEntry = require("../models/CareEntry");
 
 function startScheduler() {
   cron.schedule("0 21 * * *", async () => {
     console.log("📧 Running 9 PM daily health report...");
     try {
       const today = new Date().toDateString();
-      const allData = await readJSON("data/patients.json", []);
+      const allData = await CareEntry.find({
+        type: { $in: ["vitals", "medication"] }
+      }).lean();
 
       const familyUsers = await User.find({ 
         role: "family", 

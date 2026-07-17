@@ -1,68 +1,157 @@
-// server configuration
-const cors = require("cors");
+// ================================
+// Environment Configuration
+// ================================
 require("dotenv").config();
-const express = require("express");
-const path = require("path");
-const session = require("express-session");
-const passport = require("./config/passport");
-const connectDB = require("./config/db");
 
+// ================================
+// External Packages
+// ================================
+const express = require("express");
+const cors = require("cors");
+const helmet = require("helmet");
+const compression = require("compression");
+const session = require("express-session");
+const path = require("path");
+
+// ================================
+// Internal Configurations
+// ================================
+const connectDB = require("./config/db");
+const passport = require("./config/passport");
+
+// ================================
+// Routes
+// ================================
 const authRoutes = require("./routes/authRoutes");
 const patientRoutes = require("./routes/patientRoutes");
 const alertRoutes = require("./routes/alertRoutes");
 const uploadRoutes = require("./routes/uploadRoutes");
 
+// ================================
+// Middleware
+// ================================
 const logger = require("./middleware/logger");
 const authMiddleware = require("./middleware/authMiddleware");
 const errorHandler = require("./middleware/errorHandler");
+
+// ================================
+// Services
+// ================================
 const { startScheduler } = require("./services/schedulerService");
-startScheduler();
+
+// ================================
+// App Initialization
+// ================================
 const app = express();
-connectDB();
 
-const PORT = 3000;
+const PORT = process.env.PORT || 3000;
 
-// Session & Passport
-app.use(session({
-  secret: process.env.JWT_SECRET,
-  resave: false,
-  saveUninitialized: false
-}));
+// Required when deploying behind Render / Nginx / Reverse Proxy
+app.set("trust proxy", 1);
+
+// ================================
+// Security Middleware
+// ================================
+app.use(helmet());
+
+app.use(
+  cors({
+    origin: [
+      "http://localhost:5173",
+      "https://carvel.vercel.app",
+    ],
+    credentials: true,
+  })
+);
+
+app.use(compression());
+
+// ================================
+// Body Parsers
+// ================================
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+
+// ================================
+// Session Configuration
+// ================================
+app.use(
+  session({
+    secret: process.env.SESSION_SECRET,
+    resave: false,
+    saveUninitialized: false,
+
+    cookie: {
+      secure: process.env.NODE_ENV === "production",
+      httpOnly: true,
+      sameSite: "lax",
+    },
+  })
+);
+
+// ================================
+// Passport
+// ================================
 app.use(passport.initialize());
 app.use(passport.session());
 
-// Body parser middleware
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
-app.use(cors({
-  origin: [
-    "http://localhost:5173",
-    "https://carvel.vercel.app"
-  ],
-  credentials: true
-}));
+// ================================
+// Custom Middleware
+// ================================
 app.use(logger);
 
-// Routes
-app.use("/auth", authRoutes);
-app.use("/patients", authMiddleware, patientRoutes);
-app.use("/alerts", authMiddleware, alertRoutes);
-app.use("/upload", uploadRoutes);
+// ================================
+// Static Files
+// ================================
+app.use(express.static(path.join(__dirname, "views")));
 
-// API routes for React frontend
+// ================================
+// Routes
+// ================================
 app.use("/api/auth", authRoutes);
 app.use("/api/patients", authMiddleware, patientRoutes);
 app.use("/api/alerts", authMiddleware, alertRoutes);
-app.use("/api/upload", uploadRoutes);
-// Serve static files
-app.use(express.static(path.join(__dirname, "views")));
+app.use("/api/upload", authMiddleware, uploadRoutes);
 
-// Basic route
+// ================================
+// Home Route
+// ================================
 app.get("/", (req, res) => {
-    res.sendFile(path.join(__dirname, "views", "index.html"));
+  res.sendFile(path.join(__dirname, "views", "index.html"));
 });
 
-app.use(errorHandler);
-app.listen(PORT, () => {
-    console.log(`Server running on http://localhost:${PORT}`);
+// ================================
+// 404 Handler
+// ================================
+app.use((req, res) => {
+  res.status(404).json({
+    success: false,
+    message: "Route not found",
+  });
 });
+
+// ================================
+// Global Error Handler
+// ================================
+app.use(errorHandler);
+
+// ================================
+// Server Startup
+// ================================
+async function startServer() {
+  try {
+    await connectDB();
+
+    // Start background scheduler only after DB connection
+    startScheduler();
+
+    app.listen(PORT, () => {
+      console.log(`🚀 Server running on http://localhost:${PORT}`);
+    });
+  } catch (error) {
+    console.error("❌ Failed to start server:", error.message);
+    process.exit(1);
+  }
+}
+
+startServer();
